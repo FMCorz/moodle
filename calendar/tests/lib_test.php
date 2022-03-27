@@ -1012,4 +1012,74 @@ class core_calendar_lib_testcase extends advanced_testcase {
         $result = calendar_can_manage_user_event($adminevent);
         $this->assertEquals(false, $result);
     }
+
+    /**
+     * Test calendar view of upcoming custom group events.
+     *
+     * This includes the twist that the student is enrolled in two courses,
+     * but in one of them they do not belong to any groups, but have the
+     * permission to access all groups.
+     */
+    public function test_calendar_view_upcoming_with_custom_group_events_and_aag_in_other_course() {
+        global $DB;
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $course1 = $generator->create_course();
+        $course2 = $generator->create_course();
+
+        // Create user.
+        $u1 = $generator->create_user();
+        $generator->enrol_user($u1->id, $course1->id, 'student');
+        $generator->enrol_user($u1->id, $course2->id, 'student');
+
+        // Give access to all groups in course 2.
+        $studentroleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+        assign_capability('moodle/site:accessallgroups', CAP_ALLOW, $studentroleid, context_course::instance($course2->id), true);
+
+        // Create groups.
+        $group1a = $generator->create_group(['courseid' => $course1->id, 'name' => 'Group 1a']);
+        $group1b = $generator->create_group(['courseid' => $course1->id, 'name' => 'Group 1b']);
+        $group2a = $generator->create_group(['courseid' => $course2->id, 'name' => 'Group 2a']);
+
+        // Assign as member of group 1a.
+        $generator->create_group_member(['userid' => $u1->id, 'groupid' => $group1a->id]);
+
+        // Create group events.
+        $now = time();
+        $events = [
+            [
+                'name' => 'Group 1a Event',
+                'eventtype' => 'customtype',
+                'courseid' => $course1->id,
+                'groupid' => $group1a->id,
+                'timestart' => $now + 60,
+            ],
+            [
+                'name' => 'Group 1b Event',
+                'eventtype' => 'customtype',
+                'courseid' => $course1->id,
+                'groupid' => $group1b->id,
+                'timestart' => $now + 60,
+            ],
+            [
+                'name' => 'Group 2a Event',
+                'eventtype' => 'customtype',
+                'courseid' => $course2->id,
+                'groupid' => $group2a->id,
+                'timestart' => $now + 60,
+            ],
+        ];
+        foreach ($events as $event) {
+            calendar_event::create($event, false);
+        }
+
+        $this->setUser($u1);
+        $calendar = calendar_information::create($now, $course1->id, $course1->category);
+        list($data, $template) = calendar_get_view($calendar, 'upcoming', false);
+        $events = $data->events;
+
+        $this->assertCount(1, $events);
+        $this->assertEquals(['Group 1a Event'], array_column($events, 'name'));
+    }
 }

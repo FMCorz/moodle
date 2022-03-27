@@ -458,4 +458,74 @@ class core_calendar_raw_event_retrieval_strategy_testcase extends advanced_testc
         $retrievalstrategy = new raw_event_retrieval_strategy;
         $retrievalstrategy->get_raw_events([], null, null, []);
     }
+
+    /**
+     * Test retrieval of custom group events with access to all groups in unrelated course.
+     *
+     * The student has the capability to access all groups in an unrelated course,
+     * while simultaneously not belonging to any group in said course.
+     */
+    public function test_get_raw_events_for_custom_group_events_with_aag_in_other_course() {
+        global $DB;
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $course1 = $generator->create_course();
+        $course2 = $generator->create_course();
+
+        // Create user.
+        $u1 = $generator->create_user();
+        $generator->enrol_user($u1->id, $course1->id, 'student');
+        $generator->enrol_user($u1->id, $course2->id, 'student');
+
+        // Give access to all groups in course 2.
+        $studentroleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+        assign_capability('moodle/site:accessallgroups', CAP_ALLOW, $studentroleid, context_course::instance($course2->id), true);
+
+        // Create groups.
+        $group1a = $generator->create_group(['courseid' => $course1->id, 'name' => 'Group 1a']);
+        $group1b = $generator->create_group(['courseid' => $course1->id, 'name' => 'Group 1b']);
+        $group2a = $generator->create_group(['courseid' => $course2->id, 'name' => 'Group 2a']);
+
+        // Assign as member of group 1a.
+        $generator->create_group_member(['userid' => $u1->id, 'groupid' => $group1a->id]);
+
+        // Create group events.
+        $events = [
+            [
+                'name' => 'Group 1a Event',
+                'eventtype' => 'customtype',
+                'courseid' => $course1->id,
+                'groupid' => $group1a->id,
+                'timestart' => time(),
+            ],
+            [
+                'name' => 'Group 1b Event',
+                'eventtype' => 'customtype',
+                'courseid' => $course1->id,
+                'groupid' => $group1b->id,
+                'timestart' => time(),
+            ],
+            [
+                'name' => 'Group 2a Event',
+                'eventtype' => 'customtype',
+                'courseid' => $course2->id,
+                'groupid' => $group2a->id,
+                'timestart' => time(),
+            ],
+        ];
+        foreach ($events as $event) {
+            calendar_event::create($event, false);
+        }
+
+        // Getting events for user 1, in course 1, with group 1a.
+        $retrievalstrategy = new raw_event_retrieval_strategy();
+        $usersfilter = [$u1->id];
+        $groupsfilter = [$group1a->id];
+        $coursesfilter = [$course1->id];
+        $events = $retrievalstrategy->get_raw_events($usersfilter, $groupsfilter, $coursesfilter);
+
+        $this->assertCount(1, $events);
+        $this->assertEquals(['Group 1a Event'], array_column($events, 'name'));
+    }
 }
