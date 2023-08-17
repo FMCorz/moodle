@@ -883,10 +883,8 @@ class repository_onedrive extends repository {
         // Read with link.
         $link = $this->set_file_sharing_anyone_with_link_can_read($systemservice, $fileid);
 
-        $summary = $this->get_file_summary($systemservice, $fileid);
-
         // Update the details in the file reference before it is saved.
-        $source->id = $summary->id;
+        $source->id = $fileid;
         $source->link = $link;
         $source->usesystem = true;
 
@@ -971,7 +969,7 @@ class repository_onedrive extends repository {
             // Poll the status URL.
             $curl = new \curl();
             $timeout = 0;
-            $tryuntil = time() + 0;
+            $tryuntil = time() + $timeout;
             $copiedfiledid = null;
             do {
                 $resp = $curl->get($location);
