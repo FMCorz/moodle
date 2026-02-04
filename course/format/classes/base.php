@@ -749,6 +749,11 @@ abstract class base {
         } catch (\Throwable $e) {
             $sectionpreferences = [];
         }
+
+        foreach ($sectionpreferences as $preference => $sectionids) {
+            $sectionpreferences[$preference] = array_values($sectionids ?? []);
+        }
+
         return $sectionpreferences;
     }
 
@@ -784,6 +789,7 @@ abstract class base {
                 $sectionpreferences[$preferencename][] = $sectionid;
             }
         }
+        $sectionpreferences[$preferencename] = array_values($sectionpreferences[$preferencename]);
         $this->persist_to_user_preference($sectionpreferences);
     }
 
@@ -806,6 +812,7 @@ abstract class base {
                 unset($sectionpreferences[$preferencename][$key]);
             }
         }
+        $sectionpreferences[$preferencename] = array_values($sectionpreferences[$preferencename]);
         $this->persist_to_user_preference($sectionpreferences);
     }
 
