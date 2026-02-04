@@ -433,6 +433,67 @@ final class base_test extends advanced_testcase {
     }
 
     /**
+     * Test section preferences for many sections.
+     *
+     * @covers \core_courseformat\base::set_sections_preference
+     */
+    public function test_many_section_preferences(): void {
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $user = $generator->create_and_enrol($course);
+
+        $sections = [];
+        $nsections = 70;
+        for ($i = 0; $i < $nsections; $i++) {
+            $section = $generator->create_course_section(['course' => $course, 'section' => $i]);
+            $sections[$section->id] = $section;
+        }
+
+        $this->setUser($user);
+
+        $ids = array_keys($sections);
+        $format = course_get_format($course);
+        $format->set_sections_preference('contentcollapsed', $ids);
+        $format->set_sections_preference('indexcollapsed', $ids);
+        $format->remove_section_preference_ids('contentcollapsed', [$ids[0]]);
+        $format->remove_section_preference_ids('indexcollapsed', [$ids[0]]);
+    }
+
+    /**
+     * Test section preference is always a flat non-associative array of IDs.
+     *
+     * @covers \core_courseformat\base::add_section_preference_ids
+     * @covers \core_courseformat\base::remove_section_preference_ids
+     */
+    public function test_section_preference_is_flat_array_of_ids(): void {
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $user = $generator->create_and_enrol($course);
+
+        $s0 = $generator->create_course_section(['course' => $course, 'section' => 0]);
+        $s1 = $generator->create_course_section(['course' => $course, 'section' => 1]);
+        $s2 = $generator->create_course_section(['course' => $course, 'section' => 2]);
+
+        $this->setUser($user);
+
+        $format = course_get_format($course);
+        $format->add_section_preference_ids('contentcollapsed', [$s0->id, $s1->id, $s2->id]);
+
+        $values = $format->get_sections_preferences_by_preference()['contentcollapsed'];
+        $this->assertIsArray($values);
+        $this->assertSame(array_values($values), $values);
+
+        $format->remove_section_preference_ids('contentcollapsed', [$s1->id]);
+        $values = $format->get_sections_preferences_by_preference()['contentcollapsed'];
+        $this->assertIsArray($values);
+        $this->assertSame(array_values($values), $values);
+    }
+
+    /**
      * Test that retrieving last section number for a course
      *
      * @covers ::get_last_section_number
